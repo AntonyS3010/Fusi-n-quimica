@@ -1,0 +1,117 @@
+{
+  "aula": {
+    "id": 2,
+    "codigo": "QUIM3A",
+    "nombre": "Ciencia y Tecnología 3.º A",
+    "grado": 3,
+    "seccion": "A"
+  },
+  "ranking": [
+    {
+      "puesto": 1,
+      "usuario_id": 18,
+      "nombre": "Estudiante Demo",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 2,
+      "usuario_id": 19,
+      "nombre": "Estudiante ficticio 01",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 3,
+      "usuario_id": 20,
+      "nombre": "Estudiante ficticio 02",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 4,
+      "usuario_id": 21,
+      "nombre": "Estudiante ficticio 03",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 5,
+      "usuario_id": 22,
+      "nombre": "Estudiante ficticio 04",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 6,
+      "usuario_id": 23,
+      "nombre": "Estudiante ficticio 05",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 7,
+      "usuario_id": 24,
+      "nombre": "Estudiante ficticio 06",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 8,
+      "usuario_id": 25,
+      "nombre": "Estudiante ficticio 07",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 9,
+      "usuario_id": 26,
+      "nombre": "Estudiante ficticio 08",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 10,
+      "usuario_id": 27,
+      "nombre": "Estudiante ficticio 09",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 11,
+      "usuario_id": 28,
+      "nombre": "Estudiante ficticio 10",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 12,
+      "usuario_id": 29,
+      "nombre": "Estudiante ficticio 11",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    },
+    {
+      "puesto": 13,
+      "usuario_id": 30,
+      "nombre": "Estudiante ficticio 12",
+      "xp": 0,
+      "estrellas_totales": 0,
+      "niveles_completados": 0
+    }
+  ],
+  "asignados": [],
+  "matriz": []
+}
