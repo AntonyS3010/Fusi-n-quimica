@@ -4,6 +4,10 @@ import { HttpError } from '../errors.js';
 import { UNIDADES, conUnidad, validarUnidades, validarDefinicion, publicacionEstudiante, validarInicio, segundosIntento, evaluar,
   type Unidad,type Definicion,type Practica,type Asignacion,type Intento,type PanelAcademico,type DetalleAcademico,type Tarea,type Evidencia,type Publicar } from './modelo.js';
 
+import { construirInforme, informeCSV, informeHTML, informeTexto } from './informe.js';
+import { verificarCorreo } from '../correo/verificar.js';
+import { sinConfigurar } from '../correo/Mailer.js';
+
 const bad=(m:string)=>new HttpError(400,m,'VALIDACION');
 const deny=()=>new HttpError(403,'No tienes acceso a este recurso','PROHIBIDO');
 const uuid=(id:unknown):string=>{if(typeof id!=='string'||!(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))throw bad('Identificador inválido.');return id;};
@@ -52,16 +56,48 @@ export async function rutasAcademicas(app:FastifyInstance) {
     await db.query('INSERT INTO evaluacion_aula(id,practica_id,version,docente_id,aula_id,definicion,vence) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7)',[pubId,id,p.version,req.user.sub,b.aulaId,JSON.stringify(snapshot),b.vence]);
     return (await db.query<Asignacion>('SELECT '+colsA+' FROM evaluacion_aula e JOIN aula a ON a.id=e.aula_id WHERE e.id=$1',[pubId]))[0];
   });
-  app.get('/academico/seguimiento/:id',doc,async(req):Promise<DetalleAcademico>=>{
-    const id=uuid((req.params as {id:string}).id);
-    const [a]=await db.query<Asignacion>('SELECT '+colsA+' FROM evaluacion_aula e JOIN aula a ON a.id=e.aula_id WHERE e.id=$1 AND e.docente_id=$2',[id,req.user.sub]);
-    if(!a)throw deny();
+  const detalleDe=async(a:Asignacion):Promise<DetalleAcademico>=>{
     const [roster,intentos]=await Promise.all([
       db.query<{id:number;nombre:string}>('SELECT u.id,u.nombre FROM matricula m JOIN usuario u ON u.id=m.estudiante_id WHERE m.aula_id=$1 ORDER BY u.nombre',[a.aulaId]),
       db.query<Intento>('SELECT '+colsI+' FROM entrega_academica i JOIN usuario u ON u.id=i.estudiante_id WHERE i.evaluacion_id=$1 ORDER BY i.iniciado',[a.id])]);
     // Conservar entregas de estudiantes que ya no están matriculados.
     for(const i of intentos)if(!roster.some(r=>r.id===i.estudianteId))roster.push({id:i.estudianteId,nombre:i.nombre});
     return {asignacion:a,filas:roster.map(r=>({...r,intentos:intentos.filter(i=>i.estudianteId===r.id)}))};
+  };
+  app.get('/academico/seguimiento/:id',doc,async(req):Promise<DetalleAcademico>=>{
+    const id=uuid((req.params as {id:string}).id);
+    const [a]=await db.query<Asignacion>('SELECT '+colsA+' FROM evaluacion_aula e JOIN aula a ON a.id=e.aula_id WHERE e.id=$1 AND e.docente_id=$2',[id,req.user.sub]);
+    if(!a)throw deny();
+    return detalleDe(a);
+  });
+  /** Comprueba el formato del correo y que su dominio exista y reciba mensajes. */
+  app.post('/academico/correo/verificar',{...doc,config:{rateLimit:{max:30,timeWindow:'1 minute'}}},async(req)=>
+    verificarCorreo(String((req.body as {correo?:unknown})?.correo??''),app.servicios.dns));
+  /** Envía al director el informe con todas las notas y estadísticas de un aula o de todas las aulas del docente. */
+  app.post('/academico/informe-director',{...doc,config:{rateLimit:{max:5,timeWindow:'10 minutes'}}},async(req)=>{
+    const {mailer,dns}=app.servicios;
+    if(!mailer.configurado)throw sinConfigurar();
+    const b=req.body as {correo?:unknown;aulaId?:unknown};
+    const aulaId=b?.aulaId===null||b?.aulaId===undefined||b?.aulaId===''?null:Number(b.aulaId);
+    if(aulaId!==null&&!Number.isInteger(aulaId))throw bad('Aula inválida.');
+    const v=await verificarCorreo(String(b?.correo??''),dns);
+    if(v.estado==='invalido')throw new HttpError(422,v.motivo,'CORREO_INVALIDO');
+    if(v.estado==='no_verificable')throw new HttpError(503,v.motivo,'CORREO_NO_VERIFICABLE');
+    const asigs=await db.query<Asignacion>('SELECT '+colsA+' FROM evaluacion_aula e JOIN aula a ON a.id=e.aula_id WHERE e.docente_id=$1 AND ($2::int IS NULL OR e.aula_id=$2) ORDER BY a.nombre,e.publicada',[req.user.sub,aulaId]);
+    if(!asigs.length)throw bad(aulaId===null?'Aún no tienes actividades publicadas para informar.':'Esta aula no tiene actividades publicadas.');
+    const detalles=await Promise.all(asigs.map(detalleDe));
+    const [yo]=await db.query<{nombre:string;email:string}>('SELECT nombre,email FROM usuario WHERE id=$1',[req.user.sub]);
+    const alcance=aulaId===null?'Todas mis aulas':asigs[0].aulaNombre;
+    const informe=construirInforme(detalles,yo?.nombre??req.user.nombre,alcance);
+    const hoy=new Date().toLocaleDateString('es-PE',{timeZone:'America/Lima'});
+    await mailer.enviar({
+      para:v.correo,responderA:yo?.email,
+      asunto:'Informe de rendimiento · '+alcance+' · '+hoy,
+      html:informeHTML(informe),texto:informeTexto(informe),
+      adjuntos:[{nombre:'notas-'+hoy.replace(/\//g,'-')+'.csv',contenido:informeCSV(informe),tipo:'text/csv; charset=utf-8'}],
+    });
+    req.log.info({docente:req.user.sub,aulaId,actividades:asigs.length},'informe enviado al director');
+    return {enviado:true,correo:v.correo,global:informe.global};
   });
   app.get('/academico/tareas',est,async(req):Promise<Tarea[]>=>{
     const [asigs,intentos]=await Promise.all([

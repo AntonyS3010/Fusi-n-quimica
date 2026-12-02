@@ -75,3 +75,32 @@ Se reconstruyeron los archivos fuente del repositorio y parte de la documentaci�
 ### Revisión posterior
 
 El botón Ver ahora abre un diálogo accesible visible aunque la tabla sea larga. Para conservar los datos locales anteriores, sustituye el HTML por el actualizado en la misma ubicación y con el mismo nombre, utilizando el mismo navegador. No se borraron claves de almacenamiento ni publicaciones previas.
+
+## Informe al director por correo
+
+En **Espacio docente → Seguimiento y reportes → Enviar informe al director**, el docente escribe el correo del director y elige un aula o todas. El director recibe un correo con:
+
+- un resumen general (promedio, entregas, aprobados y distribución AD/A/B/C);
+- los puntos débiles (actividades y temas con promedio bajo, preguntas con más errores, baja participación) y las fortalezas;
+- el rendimiento por aula, los estudiantes en riesgo y los destacados;
+- las tablas por actividad y por estudiante;
+- un CSV adjunto con todas las notas, que se abre en Excel.
+
+**Verificación del correo:** se comprueba el formato, que el dominio exista y que tenga servidor de correo (registro MX). También se avisa cuando el dominio parece mal escrito (`gmial.com` → `gmail.com`). Ningún proveedor (Gmail, Outlook…) permite confirmar que un buzón concreto exista antes de enviar. Si la cuenta no existe y el servidor la rechaza durante el envío, el docente ve ese error.
+
+### Configuración en el VPS (`backend/.env`)
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=auto
+SMTP_USER=cuenta-del-colegio@gmail.com
+SMTP_PASS=<contraseña de aplicación de 16 letras>
+SMTP_FROM="Plataforma de Química <cuenta-del-colegio@gmail.com>"
+```
+
+- **Gmail:** activa la verificación en dos pasos y crea una *contraseña de aplicación* en https://myaccount.google.com/apppasswords. La contraseña normal de la cuenta no funciona.
+- **Puertos:** usa 587 o 465. Muchos VPS (DigitalOcean, Hetzner, AWS, Contabo…) bloquean el puerto 25 de salida.
+- **Volumen alto o dominio propio:** usa Brevo, SendGrid, Amazon SES o Mailgun, con los registros SPF y DKIM de tu dominio para que el correo no caiga en spam.
+- Sin `SMTP_HOST`, el botón responde que el envío no está configurado. En la demo sin servidor, el botón abre el programa de correo del docente con el resumen y descarga el CSV para adjuntarlo.
+- Cada docente puede enviar hasta 5 informes cada 10 minutos.

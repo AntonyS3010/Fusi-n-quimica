@@ -1,6 +1,7 @@
 import type { Fuente,Usuario } from '../data/tipos';
 import {FuenteApi} from '../data/fuente';
 import {aulasDemo,miembrosDemo} from './demoAulas';
+import {errorFormatoCorreo,normalizarCorreo,sugerirCorreo,type VerificacionCorreo} from '../../../backend/src/correo/formato';
 import {UNIDADES,conUnidad,validarUnidades,validarDefinicion,publicacionEstudiante,validarInicio,segundosIntento,evaluar,type Unidad,type Practica,type Asignacion,type Intento,type Definicion,type PanelAcademico,type DetalleAcademico,type Publicar,type Tarea,type Evidencia} from '../../../backend/src/academico/modelo';
 
 interface Estado { planes:Record<number,Unidad[]>; practicas:Array<Practica&{docenteId:number}>; asignaciones:Asignacion[]; intentos:Intento[] }
@@ -18,6 +19,10 @@ export interface FuenteAcademica {
   tareas():Promise<Tarea[]>;
   iniciar(asignacionId:string):Promise<Intento>;
   entregar(intentoId:string,evidencia:Evidencia):Promise<Intento>;
+  /** true si el servidor envía el correo; false en la demo sin servidor (se usa el programa de correo del equipo). */
+  readonly envioDirecto:boolean;
+  verificarCorreo(correo:string):Promise<VerificacionCorreo>;
+  enviarInforme(correo:string,aulaId:number|null):Promise<{enviado:boolean;correo:string}>;
 }
 export function academico(f:Fuente,u:Usuario):FuenteAcademica{
   if(f instanceof FuenteApi)return {
@@ -29,6 +34,9 @@ export function academico(f:Fuente,u:Usuario):FuenteAcademica{
     tareas:()=>f.req('GET','/academico/tareas'),
     iniciar:asignacionId=>f.req('POST','/academico/iniciar',{asignacionId}),
     entregar:(intentoId,evidencia)=>f.req('POST','/academico/entregar',{intentoId,evidencia}),
+    envioDirecto:true,
+    verificarCorreo:correo=>f.req('POST','/academico/correo/verificar',{correo}),
+    enviarInforme:(correo,aulaId)=>f.req('POST','/academico/informe-director',{correo,aulaId}),
   };
   const docente=()=>{if(u.rol==='estudiante')throw Error('Acceso exclusivo del docente.');};
   const estudiante=()=>{if(u.rol!=='estudiante')throw Error('Acceso exclusivo del estudiante.');};
@@ -37,6 +45,11 @@ export function academico(f:Fuente,u:Usuario):FuenteAcademica{
     const a=s.asignaciones.find(x=>x.id===aid&&aulasDemo(u).some(t=>t.id===x.aulaId));if(!a)throw Error('No tienes acceso a esta actividad.');return a;
   };
   return {
+    envioDirecto:false,
+    // Sin servidor no hay consulta DNS: solo se comprueba el formato.
+    async verificarCorreo(c){docente();const correo=normalizarCorreo(c),e=errorFormatoCorreo(correo),sugerencia=sugerirCorreo(correo)??undefined;
+      return e?{estado:'invalido',correo,motivo:e}:{estado:'valido',correo,motivo:sugerencia?'El dominio parece mal escrito. En la demo sin servidor no se comprueba si existe.':'Formato correcto. En la demo sin servidor no se comprueba el dominio.',...(sugerencia?{sugerencia}:{})};},
+    async enviarInforme(){throw Error('La demo sin servidor no envía correos directamente.');},
     async panel(){docente();const s=leer();return {unidades:unidades(s),practicas:s.practicas.filter(p=>p.docenteId===u.id),asignaciones:s.asignaciones.filter(a=>a.docenteId===u.id)};},
     async plan(us){docente();return mutar(s=>({unidades:s.planes[u.id]=validarUnidades(us)}));},
     async guardar(d,pid){docente();d=validarDefinicion(d);return mutar(s=>{

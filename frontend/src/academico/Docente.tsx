@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
-import {BookOpen,ClipboardList,BarChart3,Plus,Copy,ArrowUp,ArrowDown,FileDown,Send,Eye,Check,Save,FlaskConical,Play} from 'lucide-react';
+import {BookOpen,ClipboardList,BarChart3,Plus,Copy,ArrowUp,ArrowDown,FileDown,Send,Eye,Check,Save,FlaskConical,Play,Mail} from 'lucide-react';
 import {Dialogo} from './Dialogo';
 import {Simulador,type Registrar} from './Simuladores';
 import {Aviso,Cargando} from '../componentes/ui';
@@ -7,6 +7,7 @@ import type {Aula,Usuario} from '../data/tipos';
 import type {FuenteAcademica} from './fuenteAcademica';
 import {ATOMOS,MOLECULAS,FASES,TIPOS,PLANTILLAS,PASOS,ETIQUETAS_EVENTO,MODALIDADES,modalidad,cambiarModalidad,escenarioDensidad,pasosEvaluables,validarDefinicion,evaluar,type ModalidadAcademica,type Evidencia,type PanelAcademico,type Unidad,type Definicion,type Practica,type DetalleAcademico,type Intento,type TipoPractica} from '../../../backend/src/academico/modelo';
 import {exportarCSV,exportarExcel,exportarPDF,ultimo} from './reportes';
+import {InformeDirector} from './InformeDirector';
 
 const date=(d:string|null)=>d?new Date(d).toLocaleString('es-PE',{dateStyle:'medium',timeStyle:'short'}):'Sin fecha límite';
 const clone=<T,>(x:T)=>structuredClone(x);
@@ -17,7 +18,7 @@ export function Docente({api,usuario,aulas}:{api:FuenteAcademica;usuario:Usuario
   const [panel,setPanel]=useState<PanelAcademico|null>(null),[tab,setTab]=useState<Tab>('banco'),[error,setError]=useState(''),[mensaje,setMensaje]=useState(''),[busy,setBusy]=useState(false);
   const [edicion,setEdicion]=useState<{id?:string;d:Definicion}|null>(null);
   const [publicar,setPublicar]=useState<Practica|null>(null),[aula,setAula]=useState<number>(aulas[0]?.id??0),[vence,setVence]=useState('');
-  const [detalle,setDetalle]=useState<DetalleAcademico|null>(null),[selSeguimiento,setSelSeguimiento]=useState('');
+  const [detalle,setDetalle]=useState<DetalleAcademico|null>(null),[selSeguimiento,setSelSeguimiento]=useState(''),[informe,setInforme]=useState(false);
   const cargar=useCallback(async()=>{try{setPanel(await api.panel());}catch(e){setError((e as Error).message);}},[api]);
   useEffect(()=>{void cargar();},[cargar]);
   const ejecutar=async(fn:()=>Promise<void>,exito:string)=>{setBusy(true);setError('');setMensaje('');try{await fn();await cargar();setMensaje(exito);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
@@ -49,10 +50,11 @@ export function Docente({api,usuario,aulas}:{api:FuenteAcademica;usuario:Usuario
       {tab==='asignaciones'&&<section><h2 className="text-xl font-bold">Actividades asignadas</h2><p className="text-sm text-tinta-suave">Cada publicación conserva la versión y la configuración original.</p>
         {panel.asignaciones.length===0?<div className="panel p-5 mt-4">No hay actividades publicadas.</div>:<div className="mt-4 space-y-3">{panel.asignaciones.map(a=><article className="panel p-4 flex flex-wrap justify-between items-center gap-3" key={a.id}><div><p className="etiqueta">{a.aulaNombre} · v{a.version}</p><h3 className="font-bold font-sans">{a.definicion.titulo}</h3><p className="text-sm text-tinta-suave">{MODALIDADES[modalidad(a.definicion)]} · {TIPOS[a.definicion.tipo]} · {date(a.vence)} · {a.definicion.intentos} intentos</p></div><button className="btn btn-primario text-sm" onClick={()=>void ver(a.id)}><Eye size={16}/> Ver resultados</button></article>)}</div>}
       </section>}
-      {tab==='seguimiento'&&<section><div className="flex flex-wrap gap-4 items-end justify-between"><div><h2 className="text-xl font-bold">Seguimiento pedagógico</h2><p className="text-sm text-tinta-suave">Notas, intentos, secuencia, tiempo y consultas de ayuda.</p></div><label className="block min-w-[240px] flex-1 max-w-lg"><span className="etiqueta">Evaluación</span><select className="campo" value={selSeguimiento} onChange={e=>void ver(e.target.value)}><option value="">Seleccionar evaluación</option>{panel.asignaciones.map(a=><option key={a.id} value={a.id}>{a.definicion.titulo} · {a.aulaNombre}</option>)}</select></label>{selSeguimiento&&<button className={mini} onClick={()=>void ver(selSeguimiento)}>Actualizar</button>}</div>
+      {tab==='seguimiento'&&<section><div className="flex flex-wrap gap-4 items-end justify-between"><div><h2 className="text-xl font-bold">Seguimiento pedagógico</h2><p className="text-sm text-tinta-suave">Notas, intentos, secuencia, tiempo y consultas de ayuda.</p></div><label className="block min-w-[240px] flex-1 max-w-lg"><span className="etiqueta">Evaluación</span><select className="campo" value={selSeguimiento} onChange={e=>void ver(e.target.value)}><option value="">Seleccionar evaluación</option>{panel.asignaciones.map(a=><option key={a.id} value={a.id}>{a.definicion.titulo} · {a.aulaNombre}</option>)}</select></label>{selSeguimiento&&<button className={mini} onClick={()=>void ver(selSeguimiento)}>Actualizar</button>}<button type="button" className="btn btn-primario text-sm" disabled={!panel.asignaciones.length} title={panel.asignaciones.length?undefined:'Publica una actividad para poder informar notas'} onClick={()=>setInforme(true)}><Mail size={16}/> Enviar informe al director</button></div>
         {detalle?<Seguimiento d={detalle} docente={usuario.nombre}/>:selSeguimiento&&!error?<Cargando/>:<div className="panel mt-4 p-5 text-tinta-suave">Selecciona una actividad publicada para consultar sus resultados y generar actas.</div>}
       </section>}
     </div>
+    {informe&&<InformeDirector api={api} asignaciones={panel.asignaciones} aulas={aulas} docente={usuario.nombre} cerrar={()=>setInforme(false)}/>}
   </>;
 }
 function Plan({unidades,busy,guardar}:{unidades:Unidad[];busy:boolean;guardar:(u:Unidad[])=>void}){

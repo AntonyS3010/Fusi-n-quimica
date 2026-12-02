@@ -13,6 +13,14 @@ const ConfigSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DB_SSL: z.enum(['auto', 'require', 'disable']).default('auto'),
+  // Correo saliente (informe al director). Opcional: sin SMTP_HOST el envío queda deshabilitado.
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z.enum(['auto', 'true', 'false']).default('auto'),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  /** Remitente visible, p. ej. "Plataforma Química <notas@colegio.edu.pe>". */
+  SMTP_FROM: z.string().optional(),
 });
 
 /** Configuración tipada de la API. */
